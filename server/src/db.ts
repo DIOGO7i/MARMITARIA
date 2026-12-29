@@ -33,6 +33,15 @@ export const DEFAULT_SETTINGS = {
   // Botões de observação rápida em cada marmita do pedido, além das trocas
   // (vazio: no pedido aparecem só as trocas de cada opção do cardápio; a Gisa pode cadastrar se quiser)
   quickNotes: [] as string[],
+  // Aba Kits do pedido: categorias e itens que a montagem usa (a Gisa altera, adiciona ou exclui nas Configurações)
+  kitCategories: [
+    { name: 'Arroz', items: ['Arroz branco', 'Arroz integral', 'Arroz à grega'] },
+    { name: 'Feijão', items: ['Feijão carioca', 'Feijão preto'] },
+    { name: 'Carnes', items: ['Frango grelhado', 'Frango ao molho', 'Carne moída', 'Carne de panela', 'Bife acebolado', 'Lombo suíno'] },
+    { name: 'Massas', items: ['Macarrão ao sugo', 'Macarrão ao alho e óleo', 'Lasanha', 'Nhoque'] },
+    { name: 'Legumes', items: ['Brócolis', 'Cenoura', 'Abobrinha', 'Vagem', 'Couve-flor', 'Chuchu'] },
+    { name: 'Guarnições', items: ['Purê de batata', 'Farofa', 'Salada', 'Batata assada'] },
+  ] as { name: string; items: string[] }[],
   expenseCategories: ['Água', 'Energia elétrica', 'Gás', 'Aluguel', 'Internet', 'Manutenção', 'Taxas', 'Pagamento a entregadores', 'Outras despesas'],
   productCategories: ['Grãos', 'Carnes', 'Hortifruti', 'Embalagens', 'Bebidas', 'Temperos', 'Outros'],
   units: ['unidade', 'kg', 'g', 'litro', 'ml', 'pacote', 'caixa'],

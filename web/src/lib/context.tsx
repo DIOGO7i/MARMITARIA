@@ -20,6 +20,7 @@ export interface Settings {
   menuOptions: { name: string; description: string; sizes: string[]; carnes?: number; guarnicoes?: number }[];
   marmitaBase?: string;
   quickNotes?: string[];
+  kitCategories?: { name: string; items: string[] }[];
   /** Módulos extras ligados por quem instalou (MODULOS_EXTRAS no .env) */
   modules: { fichas: boolean; estoqueCompleto: boolean };
 }

@@ -116,6 +116,7 @@ const settingsSchema = z.object({
   whatsappTemplates: z.record(z.string(), z.string().max(1000)).optional(),
   marmitaBase: z.string().trim().max(60).optional(),
   quickNotes: z.array(z.string().trim().min(1).max(40, 'Observação rápida muito longa (máx. 40 letras).')).max(20, 'No máximo 20 observações rápidas.').optional(),
+  kitCategories: z.array(z.object({ name: z.string().trim().min(1, 'Toda categoria do kit precisa de um nome.').max(40), items: z.array(z.string().trim().min(1, 'Há um item vazio no kit.').max(60)).max(80) })).max(15).optional(),
   menuOptions: z.array(z.object({ name: z.string().trim().min(1, 'Toda opção do cardápio precisa de um nome.').max(40), description: z.string().max(300), sizes: z.array(z.string()),
     carnes: z.number().int().min(0).max(3).optional(), guarnicoes: z.number().int().min(0).max(4).optional() })).max(8).optional()
     .refine((l) => !l || new Set(l.map((o) => o.name.trim().toLowerCase())).size === l.length, 'Há opções do cardápio com o mesmo nome.'),

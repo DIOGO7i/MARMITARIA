@@ -33,6 +33,54 @@ function ListEditor({ label, items, onChange }: { label: string; items: string[]
   );
 }
 
+type KitCat = { name: string; items: string[] };
+
+function AddItemInput({ label, onAdd }: { label: string; onAdd: (t: string) => void }) {
+  const [v, setV] = useState('');
+  const add = () => { if (v.trim()) onAdd(v.trim()); setV(''); };
+  return (
+    <div className="mt-2 flex gap-2">
+      <input aria-label={`Novo item em ${label}`} className="input" value={v} placeholder="Novo item…" onChange={(e) => setV(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />
+      <Button variant="secondary" onClick={add}>Adicionar</Button>
+    </div>
+  );
+}
+
+/** Itens do kit (aba Kits do pedido): categorias e itens que a Gisa altera, adiciona ou exclui. */
+function KitCategoriesEditor({ cats, onChange }: { cats: KitCat[]; onChange: (l: KitCat[]) => void }) {
+  const [novaCat, setNovaCat] = useState('');
+  const patch = (i: number, p: Partial<KitCat>) => onChange(cats.map((c, j) => (j === i ? { ...c, ...p } : c)));
+  return (
+    <section className="card mt-4 p-4">
+      <h2 className="mb-1 font-bold">Kits: categorias e itens</h2>
+      <p className="mb-3 text-sm text-slate-500">É daqui que a aba <strong>Kits</strong> do pedido tira as opções. Dá para alterar, adicionar ou excluir à vontade. Na montagem não há limite: cada marmita leva quantos itens o cliente quiser de cada categoria.</p>
+      <div className="space-y-3">
+        {cats.map((c, i) => (
+          <div key={i} className="rounded-lg border border-slate-200 p-3">
+            <div className="flex items-center gap-2">
+              <input aria-label={`Nome da categoria ${i + 1}`} className="input" value={c.name} onChange={(e) => patch(i, { name: e.target.value })} />
+              <button type="button" aria-label={`Excluir categoria ${c.name}`} onClick={() => onChange(cats.filter((_, j) => j !== i))}
+                className="shrink-0 rounded-sm px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50">Excluir categoria</button>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {c.items.map((it, k) => (
+                <span key={it + k} className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-sm">{it}
+                  <button aria-label={`Excluir ${it}`} onClick={() => patch(i, { items: c.items.filter((_, j) => j !== k) })} className="text-slate-500 hover:text-red-600">×</button></span>
+              ))}
+            </div>
+            <AddItemInput label={c.name || `categoria ${i + 1}`} onAdd={(t) => patch(i, { items: c.items.includes(t) ? c.items : [...c.items, t] })} />
+          </div>
+        ))}
+      </div>
+      <div className="mt-3 flex gap-2">
+        <input aria-label="Nova categoria do kit" className="input" value={novaCat} placeholder="Nova categoria (ex.: Sobremesas)…" onChange={(e) => setNovaCat(e.target.value)} />
+        <Button variant="secondary" onClick={() => { if (novaCat.trim()) onChange([...cats, { name: novaCat.trim(), items: [] }]); setNovaCat(''); }}>Adicionar categoria</Button>
+      </div>
+    </section>
+  );
+}
+
 export default function SettingsPage() {
   const { settings, reloadSettings, user } = useApp();
   const toast = useToast();
@@ -115,6 +163,8 @@ export default function SettingsPage() {
           <ListEditor label="Unidades de medida" items={s.units} onChange={(l) => setS({ ...s, units: l })} />
           <ListEditor label="Observações rápidas do pedido (botões em cada marmita)" items={s.quickNotes ?? []} onChange={(l) => setS({ ...s, quickNotes: l })} />
         </div>
+
+        <KitCategoriesEditor cats={s.kitCategories ?? []} onChange={(l) => setS({ ...s, kitCategories: l })} />
 
         <section className="card p-4">
           <h2 className="mb-1 font-bold">Modelo do cardápio</h2>

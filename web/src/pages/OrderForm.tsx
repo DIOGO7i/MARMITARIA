@@ -13,12 +13,13 @@ import { QuickNotes } from '../components/QuickNotes';
 import { stripSwaps } from '../lib/notes';
 import { ruleText, type DayItems, type MenuPart } from '../lib/whatsapp';
 import { ChoicePicker, type Choices } from '../components/ChoicePicker';
+import KitBuilder, { KIT_QTY } from '../components/KitBuilder';
 
 type Lookup = 'vazio' | 'incompleto' | 'invalido' | 'buscando' | 'encontrado' | 'novo' | 'erro';
 type AddrChoice = 'novo' | 'pedido' | number;
 
 interface MenuOpt { name: string; description: string; sizes: string[]; soldOut?: boolean; parts?: MenuPart[]; carnes?: number; guarnicoes?: number }
-interface Item { option: string; size: string; qty: string; price: string; notes: string; choices: Choices }
+interface Item { option: string; size: string; qty: string; price: string; notes: string; choices: Choices; kit?: boolean }
 const noChoices = (): Choices => ({ carnes: [], guarnicoes: [] });
 
 export default function OrderForm({ order, initialPhone, onClose, onSaved }: { order?: any; initialPhone?: string; onClose: () => void; onSaved: (o: any) => void }) {
@@ -85,6 +86,19 @@ export default function OrderForm({ order, initialPhone, onClose, onSaved }: { o
       : [newItem()],
   );
   const set = (k: keyof typeof f, v: string) => setF((p) => ({ ...p, [k]: v }));
+  // Marmitas avulsas ou montagem de kit (só em pedido novo)
+  const [modo, setModo] = useState<'avulso' | 'kit'>('avulso');
+  const kitCats = settings!.kitCategories ?? [];
+  // Põe as 10 marmitas do kit + a cortesia na lista do pedido. Cada marmita vira uma linha com os itens escritos na observação.
+  const addKit = (size: string, marmitas: string[][]) => {
+    const price = centsToInput(priceOf(size));
+    const lines: Item[] = marmitas.map((comp, i) => ({ option: '', size, qty: '1', price, notes: `KIT ${i + 1}/10 · ${comp.join(' + ')}`, choices: noChoices(), kit: true }));
+    lines.push({ option: '', size, qty: '1', price: centsToInput(0), notes: 'CORTESIA DO KIT (1 marmita)', choices: noChoices(), kit: true });
+    // tira a linha em branco que vem por padrão no pedido novo
+    setItems((l) => [...(l.length === 1 && !l[0].kit && !l[0].option && !l[0].notes.trim() ? [] : l), ...lines]);
+    setModo('avulso');
+    setError(null);
+  };
   // "Mais opções" fechado na correria; abre sozinho se o pedido já tem desconto ou observação geral
   const [more, setMore] = useState(() => !!order && ((order.discountCents ?? 0) > 0 || !!order.notes || order.status === 'entregue'));
   const [priceEdit, setPriceEdit] = useState<Set<number>>(() => new Set(order ? (order.items ?? []).map((it: any, i: number) => ({ it, i })).filter(({ it }: any) => it.unitPriceCents !== priceOf(it.size)).map(({ i }: any) => i) : []));
@@ -207,7 +221,7 @@ export default function OrderForm({ order, initialPhone, onClose, onSaved }: { o
     const errs: string[] = [];
     let subtotal = 0;
     items.forEach((it, i) => {
-      if (!order && menuOpts.length && !it.option) errs.push(`Marmita ${i + 1}: escolha ${menuOpts.filter((o) => !o.soldOut).map((o) => o.name).join(' ou ') || 'uma opção (todas estão marcadas como esgotadas no cardápio do dia)'}.`);
+      if (!order && menuOpts.length && !it.option && !it.kit) errs.push(`Marmita ${i + 1}: escolha ${menuOpts.filter((o) => !o.soldOut).map((o) => o.name).join(' ou ') || 'uma opção (todas estão marcadas como esgotadas no cardápio do dia)'}.`);
       if (it.option && !originalOptions.has(it.option) && menuOpts.find((o) => o.name === it.option)?.soldOut) errs.push(`Marmita ${i + 1}: a ${it.option} esgotou. Escolha outra.`);
       const q = Number(it.qty);
       const p = parseCents(it.price);
@@ -361,6 +375,17 @@ export default function OrderForm({ order, initialPhone, onClose, onSaved }: { o
       {/* 3. MARMITAS */}
       <Step n={3} title="Marmitas" />
       {dayMenu && !dayMenu.saved && !order && <p className="mb-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">O cardápio de hoje ainda não foi montado: os botões mostram o modelo padrão.</p>}
+      {!order && kitCats.length > 0 && (
+        <div className="mb-3 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Tipo de pedido">
+          {([['avulso', 'Marmitas avulsas'], ['kit', `Montar kit (${KIT_QTY} + 1 cortesia)`]] as const).map(([k, t]) => (
+            <button key={k} type="button" role="radio" aria-checked={modo === k} onClick={() => setModo(k)}
+              className={`rounded-lg border-2 px-3 py-2.5 text-sm font-bold ${modo === k ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-slate-300 text-slate-600 hover:bg-slate-50'}`}>{t}</button>
+          ))}
+        </div>
+      )}
+      {!order && modo === 'kit' && (
+        kitCats.length ? <KitBuilder categories={kitCats} sizes={sizes} onAdd={addKit} /> : null
+      )}
       <div className="space-y-3">
         {items.map((it, i) => {
           const q = Number(it.qty) || 0;
