@@ -18,7 +18,9 @@ type Lookup = 'vazio' | 'incompleto' | 'invalido' | 'buscando' | 'encontrado' | 
 type AddrChoice = 'novo' | 'pedido' | number;
 
 interface MenuOpt { name: string; description: string; sizes: string[]; soldOut?: boolean; parts?: MenuPart[]; carnes?: number; guarnicoes?: number }
-interface Item { option: string; size: string; qty: string; price: string; notes: string; choices: Choices }
+interface Item { option: string; size: string; qty: string; price: string; notes: string; choices: Choices; kit?: boolean }
+// Kit do cartaz: 10 marmitas do mesmo tamanho + 1 de cortesia (R$ 0). Sai no pedido como duas linhas.
+const KIT_QTY = 10;
 const noChoices = (): Choices => ({ carnes: [], guarnicoes: [] });
 
 export default function OrderForm({ order, initialPhone, onClose, onSaved }: { order?: any; initialPhone?: string; onClose: () => void; onSaved: (o: any) => void }) {
@@ -251,8 +253,16 @@ export default function OrderForm({ order, initialPhone, onClose, onSaved }: { o
       saveCustomer: lookup === 'novo' && saveCustomer,
       saveAddress: f.deliveryType === 'entrega' && customerMode && addrChoice === 'novo' && saveAddr && (lookup === 'encontrado' || saveCustomer)
         ? { label: newAddr.label.trim() || 'Casa', street: newAddr.street, complement: newAddr.complement || null, neighborhood: newAddr.neighborhood.trim() || null, reference: newAddr.reference || null } : null,
-      items: items.map((it) => ({ option: it.option || null, size: it.size, qty: Number(it.qty), unitPriceCents: parseCents(it.price)!, notes: it.notes,
-        choices: it.option && (byItems || it.choices.carnes.length || it.choices.guarnicoes.length) ? it.choices : null })),
+      items: items.flatMap((it) => {
+        const line = { option: it.option || null, size: it.size, unitPriceCents: parseCents(it.price)!,
+          choices: it.option && (byItems || it.choices.carnes.length || it.choices.guarnicoes.length) ? it.choices : null };
+        if (!it.kit) return [{ ...line, qty: Number(it.qty), notes: it.notes }];
+        // kit: 10 pagas + 1 de cortesia (R$ 0), as duas linhas aparecem na comanda e no pedido
+        return [
+          { ...line, qty: KIT_QTY, notes: `KIT ${KIT_QTY} + 1 CORTESIA${it.notes.trim() ? ' · ' + it.notes.trim() : ''}` },
+          { ...line, qty: 1, unitPriceCents: 0, notes: 'CORTESIA DO KIT (1 marmita)' },
+        ];
+      }),
       deliveryFeeCents: calc.fee, deliveryCostCents: calc.cost, discountCents: calc.disc,
       paymentMethod: f.paymentMethod || null, paymentStatus: order ? order.paymentStatus : f.paymentStatus, paidCents,
       expectedAt: f.expectedAt || null, notes: f.notes,
@@ -398,11 +408,15 @@ export default function OrderForm({ order, initialPhone, onClose, onSaved }: { o
                   {!sz.some((s) => s.name === it.size) && <span className="self-center rounded-lg border-2 border-brand-500 px-3 py-2 text-sm font-bold">{it.size}</span>}
                 </div>
                 <div className="ml-auto flex items-center rounded-lg border-2 border-slate-300" role="group" aria-label={`Quantidade da marmita ${i + 1}`}>
-                  <button type="button" aria-label="Menos uma" disabled={q <= 1} onClick={() => setItem(i, { qty: String(Math.max(1, q - 1)) })} className="h-10 w-10 text-xl font-bold text-slate-700 disabled:opacity-30">−</button>
-                  <input aria-label={`Quantas marmitas ${i + 1}`} className="h-10 w-10 border-x border-slate-200 bg-transparent text-center text-lg font-bold" inputMode="numeric" value={it.qty} onChange={(e) => setItem(i, { qty: e.target.value.replace(/\D/g, '') })} />
-                  <button type="button" aria-label="Mais uma" onClick={() => setItem(i, { qty: String(q + 1) })} className="h-10 w-10 text-xl font-bold text-slate-700">+</button>
+                  <button type="button" aria-label="Menos uma" disabled={q <= 1 || !!it.kit} onClick={() => setItem(i, { qty: String(Math.max(1, q - 1)) })} className="h-10 w-10 text-xl font-bold text-slate-700 disabled:opacity-30">−</button>
+                  <input aria-label={`Quantas marmitas ${i + 1}`} disabled={!!it.kit} className="h-10 w-10 border-x border-slate-200 bg-transparent text-center text-lg font-bold disabled:opacity-60" inputMode="numeric" value={it.qty} onChange={(e) => setItem(i, { qty: e.target.value.replace(/\D/g, '') })} />
+                  <button type="button" aria-label="Mais uma" disabled={!!it.kit} onClick={() => setItem(i, { qty: String(q + 1) })} className="h-10 w-10 text-xl font-bold text-slate-700 disabled:opacity-30">+</button>
                 </div>
               </div>
+              <button type="button" aria-pressed={!!it.kit} onClick={() => setItems((l) => l.map((x, j) => (j === i ? { ...x, kit: !x.kit, qty: !x.kit ? String(KIT_QTY) : x.qty } : x)))}
+                className={`mb-2 w-full rounded-lg border-2 px-3 py-2 text-sm font-bold ${it.kit ? 'border-amber-500 bg-amber-50 text-amber-900' : 'border-dashed border-slate-300 text-slate-600 hover:bg-slate-50'}`}>
+                {it.kit ? `✔ Kit: ${KIT_QTY} marmitas + 1 de cortesia (R$ 0,00) — tirar o kit` : `Vender como kit: ${KIT_QTY} marmitas + 1 de cortesia`}
+              </button>
               {byItems && it.option && (() => {
                 const o = menuOpts.find((m) => m.name === it.option);
                 return <div className="mt-2"><ChoicePicker index={i} carnes={o?.carnes ?? 1} guarnicoes={o?.guarnicoes ?? 1} day={dayItems} value={it.choices} onChange={(c) => setItem(i, { choices: c })} /></div>;
